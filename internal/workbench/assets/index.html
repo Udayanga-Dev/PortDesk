@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="aluminum">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Port Desk · Network Workbench</title>
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/main.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="shell topbar-inner">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+        <span>Port Desk</span>
+      </div>
+      <div class="topbar-controls">
+        <span class="address mono" id="address"></span>
+        <button class="theme" id="theme" type="button" aria-pressed="false">
+          <span class="theme-icon" aria-hidden="true"></span>
+          <span id="theme-label">Carbon dark</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="shell">
+    <section class="overview" aria-labelledby="title">
+      <div>
+        <h1 id="title">Network workbench</h1>
+        <p>Local socket inventory and TCP diagnostics.</p>
+      </div>
+      <dl class="metrics">
+        <div><dt>Sockets</dt><dd id="total">—</dd></div>
+        <div><dt>Local</dt><dd id="local">—</dd></div>
+        <div class="metric-exposed"><dt>Exposed</dt><dd id="exposed">—</dd></div>
+      </dl>
+    </section>
+
+    <div class="workbench">
+      <section class="panel inventory" aria-labelledby="inventory-title">
+        <header class="panel-head">
+          <h2 id="inventory-title">Listening sockets</h2>
+          <span class="live" id="live" role="status"><i aria-hidden="true"></i><span>Connecting</span></span>
+        </header>
+        <div class="toolbar">
+          <label class="search">
+            <span class="search-icon" aria-hidden="true"></span>
+            <input type="search" id="search" placeholder="Search port, process, PID or bind" aria-label="Search sockets">
+          </label>
+          <div class="filters" role="group" aria-label="Filter by exposure">
+            <button type="button" data-filter="all" aria-pressed="true">All</button>
+            <button type="button" data-filter="local" aria-pressed="false">Local</button>
+            <button type="button" data-filter="exposed" aria-pressed="false">Exposed</button>
+          </div>
+        </div>
+        <p id="inventory-error" class="message error" role="alert" hidden></p>
+        <div id="socket-scroll" class="socket-scroll" tabindex="0" aria-label="Listening socket table">
+          <table class="sockets">
+            <thead>
+              <tr>
+                <th scope="col">Port</th>
+                <th scope="col">Proto</th>
+                <th scope="col">Bind</th>
+                <th scope="col">Scope</th>
+                <th scope="col">PID</th>
+                <th scope="col">Process</th>
+                <th scope="col">Memory</th>
+                <th scope="col"><span class="sr-only">Actions</span></th>
+              </tr>
+            </thead>
+            <tbody id="sockets"></tbody>
+          </table>
+          <p class="empty" id="socket-empty">Reading socket inventory…</p>
+        </div>
+        <footer class="panel-foot mono">
+          <span id="shown">—</span>
+          <span id="sampled">Refreshes every 2s</span>
+        </footer>
+      </section>
+
+      <section class="panel prober" aria-labelledby="probe-title">
+        <header class="panel-head">
+          <h2 id="probe-title">TCP probe</h2>
+          <span class="panel-unit mono">CONNECT / MS</span>
+        </header>
+        <form id="probe-form" class="probe-form">
+          <label for="host">Host</label>
+          <input id="host" name="host" value="127.0.0.1" placeholder="Hostname or IP address" required spellcheck="false" autocomplete="off">
+          <label for="ports">Ports</label>
+          <input id="ports" name="ports" value="80,443" placeholder="80,443,3000-3010" required spellcheck="false" autocomplete="off" aria-describedby="port-help">
+          <p id="port-help">Comma-separated ports and ranges.</p>
+          <div class="probe-controls">
+            <button class="run" id="run" type="submit">Run probe <span aria-hidden="true">↗</span></button>
+            <button id="cancel-probe" type="button" hidden>Cancel</button>
+          </div>
+        </form>
+        <div class="probe-output">
+          <div class="result-head">
+            <h3>Probe results</h3>
+            <span id="probe-summary" class="mono" aria-live="polite"></span>
+          </div>
+          <div class="probe-empty" id="probe-empty">
+            <div class="probe-track" aria-hidden="true"><i></i><span></span><i></i></div>
+            <p id="probe-message" role="status">Waiting for a probe.</p>
+          </div>
+          <p id="probe-error" class="message error" role="alert" hidden></p>
+          <div id="results-scroll" class="results-scroll" tabindex="0" aria-label="TCP probe results" hidden>
+            <table class="results">
+              <thead><tr><th scope="col">Port</th><th scope="col">Status</th><th scope="col">Latency</th></tr></thead>
+              <tbody id="results"></tbody>
+            </table>
+          </div>
+          <button type="button" class="terminate result-more" id="result-more" hidden>Show more results</button>
+        </div>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

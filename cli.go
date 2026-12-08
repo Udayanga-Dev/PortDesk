@@ -14,6 +14,7 @@ import (
 
 	"portdesk/internal/inspect"
 	"portdesk/internal/probe"
+	"portdesk/internal/workbench"
 )
 
 const usage = `Port Desk
@@ -24,6 +25,7 @@ Usage:
   portdesk probe <host> [--ports 80,443,3000-3010]
   portdesk watch
   portdesk version
+  portdesk ui [--no-open]
 `
 
 func run(ctx context.Context, args []string, in io.Reader, out, errOut io.Writer) error {
@@ -40,6 +42,8 @@ func run(ctx context.Context, args []string, in io.Reader, out, errOut io.Writer
 		return probeHost(ctx, rest, out, errOut)
 	case "watch":
 		return watch(ctx, rest, out, errOut)
+	case "ui":
+		return serveUI(ctx, rest, out, errOut)
 	case "version", "--version":
 		if len(rest) != 0 {
 			return errors.New("version takes no arguments")
@@ -54,6 +58,19 @@ func run(ctx context.Context, args []string, in io.Reader, out, errOut io.Writer
 		return fmt.Errorf("unknown command %q (see portdesk --help)", command)
 	}
 	return nil
+}
+
+func serveUI(ctx context.Context, args []string, out, errOut io.Writer) error {
+	flags := flag.NewFlagSet("ui", flag.ContinueOnError)
+	flags.SetOutput(errOut)
+	noOpen := flags.Bool("no-open", false, "serve without opening the default browser")
+	if err := flags.Parse(args); err != nil {
+		return err
+	}
+	if flags.NArg() != 0 {
+		return errors.New("ui takes no positional arguments")
+	}
+	return workbench.Serve(ctx, out, errOut, *noOpen)
 }
 
 func list(ctx context.Context, args []string, out, errOut io.Writer) error {
