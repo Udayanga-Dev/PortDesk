@@ -9,7 +9,6 @@ import (
 	"strconv"
 	"strings"
 	"sync"
-	"syscall"
 	"time"
 )
 
@@ -132,7 +131,7 @@ func connect(ctx context.Context, addresses []netip.Addr, port uint16) Result {
 		}
 		var netErr net.Error
 		switch {
-		case errors.Is(err, syscall.ECONNREFUSED):
+		case errors.Is(err, connectionRefused):
 			result.Status = "REFUSED"
 		case result.Status == "UNREACHABLE" && errors.As(err, &netErr) && netErr.Timeout():
 			result.Status = "TIMEOUT"
