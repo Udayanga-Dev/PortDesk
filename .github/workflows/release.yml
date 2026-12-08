@@ -1,0 +1,83 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+
+env:
+  CGO_ENABLED: '0'
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v6
+        with:
+          go-version: '1.26.x'
+      - run: go test ./...
+
+  release:
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v6
+        with:
+          go-version: '1.26.x'
+      - name: Cross-compile binaries
+        shell: bash
+        run: |
+          mkdir -p dist
+          revision=$(git rev-parse HEAD)
+          ldflags="-s -w -X main.version=$GITHUB_REF_NAME -X main.commit=$revision"
+          GOOS=windows GOARCH=amd64 go build -trimpath -ldflags="$ldflags" -o dist/portdesk-windows-amd64.exe .
+          GOOS=darwin GOARCH=arm64 go build -trimpath -ldflags="$ldflags" -o dist/portdesk-darwin-arm64 .
+          GOOS=darwin GOARCH=amd64 go build -trimpath -ldflags="$ldflags" -o dist/portdesk-darwin-amd64 .
+          GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="$ldflags" -o dist/portdesk-linux-amd64 .
+      - name: Collect distribution licenses
+        shell: bash
+        run: |
+          go version -m dist/portdesk-* | awk '$1 == "dep" { print $2 }' | sort -u > dist/modules.txt
+          {
+            cat LICENSE
+            printf '\n\n--- Go standard library ---\n\n'
+            cat "$(go env GOROOT)/LICENSE"
+            while IFS= read -r module; do
+              module_dir=$(go list -m -f '{{.Dir}}' "$module")
+              for notice in "$module_dir"/LICENSE* "$module_dir"/COPYING* "$module_dir"/NOTICE*; do
+                if [[ -f "$notice" ]]; then
+                  printf '\n\n--- %s / %s ---\n\n' "$module" "${notice##*/}"
+                  cat "$notice"
+                fi
+              done
+            done < dist/modules.txt
+          } > dist/LICENSES.txt
+          rm dist/modules.txt
+      - name: Generate and verify SHA-256 checksums
+        shell: bash
+        run: |
+          cd dist
+          sha256sum portdesk-* LICENSES.txt > SHA256SUMS.txt
+          sha256sum --check SHA256SUMS.txt
+      - name: Publish GitHub release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/portdesk-* dist/SHA256SUMS.txt dist/LICENSES.txt \
+            --verify-tag --generate-notes --title "Port Desk $GITHUB_REF_NAME"
