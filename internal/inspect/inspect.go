@@ -5,6 +5,7 @@ import (
 	"context"
 	"fmt"
 	"net/netip"
+	"runtime"
 	"slices"
 	"strings"
 	"syscall"
@@ -38,6 +39,7 @@ func Ports(ctx context.Context, filter Filter) ([]Port, error) {
 	rows := make([]Port, 0)
 	seen := make(map[Port]struct{})
 	owners := make(map[int32]Port)
+	var windowsNames map[int32]string
 	name := strings.ToLower(filter.Name)
 	for _, socket := range sockets {
 		if err := ctx.Err(); err != nil {
@@ -50,6 +52,12 @@ func Ports(ctx context.Context, filter Filter) ([]Port, error) {
 		owner, cached := owners[port.PID]
 		if !cached {
 			owner = processDetails(ctx, port.PID)
+			if runtime.GOOS == "windows" && port.PID > 0 && owner.Process == "" {
+				if windowsNames == nil {
+					windowsNames = snapshotNames(ctx)
+				}
+				owner.Process = windowsNames[port.PID]
+			}
 			owners[port.PID] = owner
 		}
 		port.Process, port.MemoryBytes, port.StartedAt = owner.Process, owner.MemoryBytes, owner.StartedAt
@@ -66,6 +74,18 @@ func Ports(ctx context.Context, filter Filter) ([]Port, error) {
 			cmp.Compare(a.Bind, b.Bind), cmp.Compare(a.PID, b.PID))
 	})
 	return rows, ctx.Err()
+}
+
+func snapshotNames(ctx context.Context) map[int32]string {
+	names := make(map[int32]string)
+	processes, _ := process.ProcessesWithContext(ctx)
+	for _, p := range processes {
+		if ctx.Err() != nil {
+			break
+		}
+		names[p.Pid], _ = p.NameWithContext(ctx)
+	}
+	return names
 }
 
 func socketPort(socket psnet.ConnectionStat) (Port, bool) {
