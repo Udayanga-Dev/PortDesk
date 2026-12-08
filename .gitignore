@@ -1,0 +1,17 @@
+# Build output
+/portdesk
+/portdesk.exe
+/dist/
+*.test
+*.out
+
+# Editors
+.idea/
+.vscode/
+*.swp
+*~
+
+# OS files
+.DS_Store
+Thumbs.db
+Desktop.ini
