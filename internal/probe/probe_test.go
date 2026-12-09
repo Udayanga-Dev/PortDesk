@@ -40,8 +40,9 @@ func TestScanLoopback(t *testing.T) {
 	spec := strconv.Itoa(port)
 
 	open, err := Scan(t.Context(), "localhost", spec)
+	// A loopback dial can complete within a single clock tick.
 	if err != nil || len(open) != 1 || open[0].Port != uint16(port) ||
-		open[0].Status != "OPEN" || open[0].LatencyMS <= 0 {
+		open[0].Status != "OPEN" || open[0].LatencyMS < 0 {
 		t.Fatalf("probe of listening socket returned %+v, %v", open, err)
 	}
 
