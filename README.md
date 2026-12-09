@@ -44,11 +44,14 @@ Process visibility depends on OS permissions. macOS may limit socket inspection 
 
 Run `portdesk ui` to start the server and open the default browser. It listens on `127.0.0.1:4949` and uses the next available port when needed. `--no-open` prints the address for manual use.
 
-The workbench refreshes the inventory every two seconds. Its HTML, CSS, and JavaScript are embedded in the binary and load from the loopback server. Use the table to filter by process, port, PID, bind address, or exposure. Process termination requires inline confirmation. The probe panel accepts the same host and port syntax as the CLI.
+The workbench refreshes the inventory every two seconds. Select **Live** to pause or resume polling. Use the scope and protocol filters or press `/` to search and Esc to clear the query. **Copy JSON** exports the filtered inventory. Expand a row to inspect socket addresses and available process metadata, copy its PID or port, or open a TCP port in a browser. Process termination requires inline confirmation.
+
+The probe panel includes Dev, Web, and DB port presets and accepts the same host and port syntax as the CLI. Its latency bars share a scale for each run, and failed connections retain their diagnostic reason. The HTML, CSS, and JavaScript are embedded in the binary.
 
 | Method and route | Request | Result |
 | --- | --- | --- |
 | `GET /api/ports` | — | `{ports, process_id}` |
+| `GET /api/ports?details=1` | Query parameters `port`, `protocol`, `bind`, `pid`, and `started_at` from a socket row. Use 0 for an unavailable start time. | Local address and any available peer address, executable path, and command line |
 | `POST /api/kill` | `{port, protocol, bind, pid, started_at}` from a socket row | `{pid}` when termination is requested |
 | `POST /api/probe` | `{host, ports}`, where `ports` is a range string | Array of `{port, status, latency_ms}` |
 

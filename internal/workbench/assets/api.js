@@ -13,7 +13,13 @@ async function request(path, body, signal) {
   return data;
 }
 
-export const listPorts = () => request("/api/ports");
+export const listPorts = (signal) => request("/api/ports", undefined, signal);
+
+export function socketDetails(row, signal) {
+  const { port, protocol, bind, pid, started_at = 0 } = row;
+  const params = new URLSearchParams({ details: "1", port, protocol, bind, pid, started_at });
+  return request(`/api/ports?${params}`, undefined, signal);
+}
 
 export function terminate(row) {
   const { port, protocol, bind, pid, started_at } = row;

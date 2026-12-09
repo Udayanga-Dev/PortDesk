@@ -11,6 +11,7 @@ import (
 	"mime"
 	"net"
 	"net/http"
+	"net/netip"
 	"os"
 	"strconv"
 	"time"
@@ -88,7 +89,7 @@ func handler(host string) http.Handler {
 	static := http.FileServerFS(assets)
 	mux := http.NewServeMux()
 	mux.Handle("GET /{$}", static)
-	for _, name := range []string{"style.css", "main.js", "api.js"} {
+	for _, name := range []string{"style.css", "main.js", "api.js", "dom.js", "inventory.js"} {
 		mux.Handle("GET /"+name, static)
 	}
 	mux.HandleFunc("GET /api/ports", getPorts)
@@ -109,6 +110,10 @@ func handler(host string) http.Handler {
 }
 
 func getPorts(w http.ResponseWriter, r *http.Request) {
+	if r.URL.Query().Get("details") == "1" {
+		getSocketDetails(w, r)
+		return
+	}
 	rows, err := inspect.Ports(r.Context(), inspect.Filter{})
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, err.Error())
@@ -118,6 +123,31 @@ func getPorts(w http.ResponseWriter, r *http.Request) {
 		Ports     []inspect.Port `json:"ports"`
 		ProcessID int            `json:"process_id"`
 	}{rows, os.Getpid()})
+}
+
+func getSocketDetails(w http.ResponseWriter, r *http.Request) {
+	query := r.URL.Query()
+	port, portErr := strconv.ParseUint(query.Get("port"), 10, 16)
+	pid, pidErr := strconv.ParseInt(query.Get("pid"), 10, 32)
+	startedAt, startErr := strconv.ParseInt(query.Get("started_at"), 10, 64)
+	bind, bindErr := netip.ParseAddr(query.Get("bind"))
+	protocol := query.Get("protocol")
+	if portErr != nil || port == 0 || pidErr != nil || pid < 0 || startErr != nil || startedAt < 0 ||
+		bindErr != nil || (protocol != "TCP" && protocol != "UDP") {
+		writeError(w, http.StatusBadRequest, "provide the port, protocol, bind address, PID, and start time from the socket row")
+		return
+	}
+	details, err := inspect.Details(r.Context(), inspect.Port{
+		Number: uint16(port), Protocol: protocol, Bind: bind.String(), PID: int32(pid), StartedAt: startedAt,
+	})
+	switch {
+	case err == nil:
+		writeJSON(w, http.StatusOK, details)
+	case errors.Is(err, inspect.ErrNoListener), errors.Is(err, inspect.ErrStale):
+		writeError(w, http.StatusConflict, "the selected socket changed; select a current row")
+	default:
+		writeError(w, http.StatusInternalServerError, err.Error())
+	}
 }
 
 func postKill(w http.ResponseWriter, r *http.Request) {

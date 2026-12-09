@@ -26,33 +26,44 @@
   </header>
 
   <main class="shell">
-    <section class="overview" aria-labelledby="title">
-      <div>
-        <h1 id="title">Network workbench</h1>
-        <p>Local socket inventory and TCP diagnostics.</p>
+    <h1 id="title">Network workbench</h1>
+    <dl class="metrics" aria-label="Socket inventory summary">
+      <div><dt>Sockets</dt><dd id="total">—</dd></div>
+      <div><dt>Local</dt><dd id="local">—</dd></div>
+      <div class="metric-exposed"><dt>Exposed</dt><dd id="exposed">—</dd></div>
+      <div class="metric-memory" title="Sum of the available resident memory for each socket-owning process, counted once per PID">
+        <dt>Process RSS</dt><dd id="total-memory">—</dd>
       </div>
-      <dl class="metrics">
-        <div><dt>Sockets</dt><dd id="total">—</dd></div>
-        <div><dt>Local</dt><dd id="local">—</dd></div>
-        <div class="metric-exposed"><dt>Exposed</dt><dd id="exposed">—</dd></div>
-      </dl>
-    </section>
+    </dl>
 
     <div class="workbench">
       <section class="panel inventory" aria-labelledby="inventory-title">
         <header class="panel-head">
           <h2 id="inventory-title">Listening sockets</h2>
-          <span class="live" id="live" role="status"><i aria-hidden="true"></i><span>Connecting</span></span>
+          <div class="inventory-controls">
+            <button type="button" class="control" id="copy-json" disabled>Copy JSON</button>
+            <button type="button" class="live" id="live" aria-label="Pause auto-refresh" title="Pause auto-refresh">
+              <i aria-hidden="true"></i><span>Connecting</span>
+            </button>
+          </div>
         </header>
         <div class="toolbar">
           <label class="search">
             <span class="search-icon" aria-hidden="true"></span>
-            <input type="search" id="search" placeholder="Search port, process, PID or bind" aria-label="Search sockets">
+            <input type="search" id="search" placeholder="Search port, process, PID or bind" aria-label="Search sockets" aria-keyshortcuts="/" aria-describedby="search-help">
+            <kbd aria-hidden="true">/</kbd>
           </label>
-          <div class="filters" role="group" aria-label="Filter by exposure">
-            <button type="button" data-filter="all" aria-pressed="true">All</button>
-            <button type="button" data-filter="local" aria-pressed="false">Local</button>
-            <button type="button" data-filter="exposed" aria-pressed="false">Exposed</button>
+          <span id="search-help" class="sr-only">Press slash to focus search or Escape to clear it.</span>
+          <div class="toolbar-filters">
+            <div class="filters" role="group" aria-label="Filter by exposure">
+              <button type="button" data-filter="all" aria-pressed="true">All</button>
+              <button type="button" data-filter="local" aria-pressed="false">Local</button>
+              <button type="button" data-filter="exposed" aria-pressed="false">Exposed</button>
+            </div>
+            <div class="filters protocols" role="group" aria-label="Filter by protocol">
+              <button type="button" data-protocol="TCP" aria-pressed="false">TCP</button>
+              <button type="button" data-protocol="UDP" aria-pressed="false">UDP</button>
+            </div>
           </div>
         </div>
         <p id="inventory-error" class="message error" role="alert" hidden></p>
@@ -60,13 +71,13 @@
           <table class="sockets">
             <thead>
               <tr>
-                <th scope="col">Port</th>
+                <th scope="col" class="numeric-column">Port</th>
                 <th scope="col">Proto</th>
                 <th scope="col">Bind</th>
                 <th scope="col">Scope</th>
-                <th scope="col">PID</th>
+                <th scope="col" class="numeric-column">PID</th>
                 <th scope="col">Process</th>
-                <th scope="col">Memory</th>
+                <th scope="col" class="numeric-column">Memory</th>
                 <th scope="col"><span class="sr-only">Actions</span></th>
               </tr>
             </thead>
@@ -75,7 +86,7 @@
           <p class="empty" id="socket-empty">Reading socket inventory…</p>
         </div>
         <footer class="panel-foot mono">
-          <span id="shown">—</span>
+          <div><span id="shown">—</span><span id="inventory-feedback" role="status"></span></div>
           <span id="sampled">Refreshes every 2s</span>
         </footer>
       </section>
@@ -88,11 +99,18 @@
         <form id="probe-form" class="probe-form">
           <label for="host">Host</label>
           <input id="host" name="host" value="127.0.0.1" placeholder="Hostname or IP address" required spellcheck="false" autocomplete="off">
-          <label for="ports">Ports</label>
+          <div class="port-labels">
+            <label for="ports">Ports</label>
+            <div class="presets" role="group" aria-label="Port presets">
+              <button type="button" class="control" data-ports="3000,5173,8080" title="3000, 5173, 8080" aria-pressed="false">Dev</button>
+              <button type="button" class="control" data-ports="80,443,8443" title="80, 443, 8443" aria-pressed="false">Web</button>
+              <button type="button" class="control" data-ports="3306,5432,6379" title="3306, 5432, 6379" aria-pressed="false">DB</button>
+            </div>
+          </div>
           <input id="ports" name="ports" value="80,443" placeholder="80,443,3000-3010" required spellcheck="false" autocomplete="off" aria-describedby="port-help">
           <p id="port-help">Comma-separated ports and ranges.</p>
           <div class="probe-controls">
-            <button class="run" id="run" type="submit">Run probe <span aria-hidden="true">↗</span></button>
+            <button class="run" id="run" type="submit">Run probe <span class="run-dot" aria-hidden="true"></span></button>
             <button id="cancel-probe" type="button" hidden>Cancel</button>
           </div>
         </form>
@@ -102,13 +120,12 @@
             <span id="probe-summary" class="mono" aria-live="polite"></span>
           </div>
           <div class="probe-empty" id="probe-empty">
-            <div class="probe-track" aria-hidden="true"><i></i><span></span><i></i></div>
             <p id="probe-message" role="status">Waiting for a probe.</p>
           </div>
           <p id="probe-error" class="message error" role="alert" hidden></p>
           <div id="results-scroll" class="results-scroll" tabindex="0" aria-label="TCP probe results" hidden>
             <table class="results">
-              <thead><tr><th scope="col">Port</th><th scope="col">Status</th><th scope="col">Latency</th></tr></thead>
+              <thead><tr><th scope="col" class="numeric-column">Port</th><th scope="col">Status</th><th scope="col" class="numeric-column">Latency</th></tr></thead>
               <tbody id="results"></tbody>
             </table>
           </div>
