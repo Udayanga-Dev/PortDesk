@@ -42,7 +42,7 @@ Process visibility depends on OS permissions. macOS may limit socket inspection 
 
 ## Local workbench
 
-Run `portdesk ui` to start the server and open the default browser. It listens on `127.0.0.1:4949` and uses the next available port when needed. `--no-open` prints the address for manual use.
+Run `portdesk` with no arguments, double-click `portdesk.exe` on Windows, or run `portdesk ui` to start the server and open the default browser. It listens on `127.0.0.1:4949` and uses the next available port when needed. Keep the console open while using the workbench. Press Ctrl+C or close the console to stop it. Use `portdesk ui --no-open` to start the server and open the printed address yourself.
 
 The workbench refreshes the inventory every two seconds. Select **Live** to pause or resume polling. **Dev Only** shows recognized developer tools and apps running outside system directories. Combine it with the TCP or UDP filter and press `/` to focus search. **Copy JSON** exports the filtered inventory. Expand a row to see its socket addresses, executable path, and command line when available. Copy the port or PID, or open or copy the localhost URL for TCP sockets. Press Esc to clear the search or close the inspector. Process termination requires inline confirmation.
 

@@ -1,6 +1,7 @@
 package workbench
 
 import (
+	"bytes"
 	"encoding/json"
 	"net"
 	"net/http"
@@ -14,6 +15,57 @@ import (
 	"portdesk/internal/inspect"
 )
 
+func TestEmbeddedWorkbench(t *testing.T) {
+	const host = "127.0.0.1:4949"
+	workbench := handler(host)
+	get := func(path string) *httptest.ResponseRecorder {
+		response := httptest.NewRecorder()
+		workbench.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "http://"+host+path, nil))
+		if response.Code != http.StatusOK {
+			t.Fatalf("GET %s returned HTTP %d: %s", path, response.Code, response.Body)
+		}
+		return response
+	}
+
+	for _, asset := range []struct {
+		path, filename, contentType string
+	}{
+		{"/", "index.html", "text/html; charset=utf-8"},
+		{"/style.css", "style.css", "text/css; charset=utf-8"},
+		{"/main.js", "main.js", "text/javascript; charset=utf-8"},
+		{"/api.js", "api.js", "text/javascript; charset=utf-8"},
+		{"/dom.js", "dom.js", "text/javascript; charset=utf-8"},
+		{"/inventory.js", "inventory.js", "text/javascript; charset=utf-8"},
+	} {
+		response := get(asset.path)
+		if got := response.Header().Get("Content-Type"); got != asset.contentType {
+			t.Errorf("GET %s content type = %q, want %q", asset.path, got, asset.contentType)
+		}
+		want, err := content.ReadFile("assets/" + asset.filename)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !bytes.Equal(response.Body.Bytes(), want) {
+			t.Errorf("GET %s did not serve embedded %s", asset.path, asset.filename)
+		}
+	}
+
+	response := get("/api/ports")
+	if got := response.Header().Get("Content-Type"); got != "application/json" {
+		t.Errorf("GET /api/ports content type = %q, want application/json", got)
+	}
+	var inventory struct {
+		Ports     []inspect.Port `json:"ports"`
+		ProcessID int            `json:"process_id"`
+	}
+	if err := json.Unmarshal(response.Body.Bytes(), &inventory); err != nil {
+		t.Fatalf("GET /api/ports returned invalid inventory JSON: %v", err)
+	}
+	if inventory.Ports == nil || inventory.ProcessID != os.Getpid() {
+		t.Fatalf("GET /api/ports returned an invalid inventory: %s", response.Body)
+	}
+}
+
 func TestWorkbenchRequestGuards(t *testing.T) {
 	const host = "127.0.0.1:4949"
 	workbench := handler(host)
@@ -21,7 +73,6 @@ func TestWorkbenchRequestGuards(t *testing.T) {
 		name, method, path, address, origin, contentType, body string
 		want                                                   int
 	}{
-		{"embedded page", "GET", "/", host, "", "", "", http.StatusOK},
 		{"unknown API route", "GET", "/api/unknown", host, "", "", "", http.StatusNotFound},
 		{"foreign host", "GET", "/api/ports", "example.test", "", "", "", http.StatusForbidden},
 		{"foreign origin", "POST", "/api/kill", host, "http://example.test", "application/json", "{}", http.StatusForbidden},

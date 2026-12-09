@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bufio"
 	"context"
 	"errors"
 	"flag"
@@ -29,6 +30,11 @@ func exitCode() int {
 	err := run(ctx, os.Args[1:], os.Stdin, os.Stdout, os.Stderr)
 	if err != nil && !errors.Is(err, flag.ErrHelp) && !errors.Is(err, context.Canceled) {
 		fmt.Fprintln(os.Stderr, "portdesk:", err)
+		if runtime.GOOS == "windows" && len(os.Args) == 1 && ctx.Err() == nil {
+			stop()
+			fmt.Fprintln(os.Stderr, "Press Enter to exit.")
+			_, _ = bufio.NewReader(os.Stdin).ReadString('\n')
+		}
 		return 1
 	}
 	return 0

@@ -20,7 +20,8 @@ import (
 const usage = `Port Desk
 
 Usage:
-  portdesk [ls] [--json] [--port <num>] [--filter <name>]
+  portdesk                         open the Web Workbench
+  portdesk ls [--json] [--port <num>] [--filter <name>]
   portdesk kill [--port | --pid] <number> [--force | -f]
   portdesk probe <host> [--ports 80,443,3000-3010]
   portdesk watch
@@ -30,7 +31,7 @@ Usage:
 
 func run(ctx context.Context, args []string, in io.Reader, out, errOut io.Writer) error {
 	if len(args) == 0 {
-		return list(ctx, nil, out, errOut)
+		return serveUI(ctx, nil, out, errOut)
 	}
 	command, rest := args[0], args[1:]
 	switch command {

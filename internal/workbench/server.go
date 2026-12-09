@@ -41,7 +41,7 @@ func Serve(ctx context.Context, out, errOut io.Writer, noOpen bool) error {
 	}
 	done := make(chan error, 1)
 	go func() { done <- server.Serve(listener) }()
-	fmt.Fprintf(out, "Port Desk workbench at %s\n", url)
+	fmt.Fprintf(out, "Port Desk running at %s\nKeep this window open while using the UI. Press Ctrl+C to stop.\n", url)
 	if !noOpen {
 		go func() {
 			if err := openBrowser(ctx, url); err != nil && ctx.Err() == nil {
@@ -88,9 +88,21 @@ func handler(host string) http.Handler {
 	}
 	static := http.FileServerFS(assets)
 	mux := http.NewServeMux()
-	mux.Handle("GET /{$}", static)
-	for _, name := range []string{"style.css", "main.js", "api.js", "dom.js", "inventory.js"} {
-		mux.Handle("GET /"+name, static)
+	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		http.ServeFileFS(w, r, assets, "index.html")
+	})
+	for name, contentType := range map[string]string{
+		"style.css":    "text/css; charset=utf-8",
+		"main.js":      "text/javascript; charset=utf-8",
+		"api.js":       "text/javascript; charset=utf-8",
+		"dom.js":       "text/javascript; charset=utf-8",
+		"inventory.js": "text/javascript; charset=utf-8",
+	} {
+		mux.HandleFunc("GET /"+name, func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", contentType)
+			static.ServeHTTP(w, r)
+		})
 	}
 	mux.HandleFunc("GET /api/ports", getPorts)
 	mux.HandleFunc("POST /api/kill", postKill)
