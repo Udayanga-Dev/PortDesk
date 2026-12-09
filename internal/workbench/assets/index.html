@@ -50,13 +50,14 @@
         <div class="toolbar">
           <label class="search">
             <span class="search-icon" aria-hidden="true"></span>
-            <input type="search" id="search" placeholder="Search port, process, PID or bind" aria-label="Search sockets" aria-keyshortcuts="/" aria-describedby="search-help">
+            <input type="search" id="search" placeholder="Search sockets" aria-label="Search sockets" aria-keyshortcuts="/" aria-describedby="search-help">
             <kbd aria-hidden="true">/</kbd>
           </label>
-          <span id="search-help" class="sr-only">Press slash to focus search or Escape to clear it.</span>
+          <span id="search-help" class="sr-only">Search by port, process, PID, or bind address. Press slash to focus search or Escape to clear it or close the inspector.</span>
           <div class="toolbar-filters">
-            <div class="filters" role="group" aria-label="Filter by exposure">
+            <div class="filters scopes" id="scopes" role="group" aria-label="Filter sockets">
               <button type="button" data-filter="all" aria-pressed="true">All</button>
+              <button type="button" data-filter="dev" aria-pressed="false" title="Developer tools and apps outside system directories">Dev Only</button>
               <button type="button" data-filter="local" aria-pressed="false">Local</button>
               <button type="button" data-filter="exposed" aria-pressed="false">Exposed</button>
             </div>
@@ -94,7 +95,6 @@
       <section class="panel prober" aria-labelledby="probe-title">
         <header class="panel-head">
           <h2 id="probe-title">TCP probe</h2>
-          <span class="panel-unit mono">CONNECT / MS</span>
         </header>
         <form id="probe-form" class="probe-form">
           <label for="host">Host</label>
@@ -103,8 +103,8 @@
             <label for="ports">Ports</label>
             <div class="presets" role="group" aria-label="Port presets">
               <button type="button" class="control" data-ports="3000,5173,8080" title="3000, 5173, 8080" aria-pressed="false">Dev</button>
-              <button type="button" class="control" data-ports="80,443,8443" title="80, 443, 8443" aria-pressed="false">Web</button>
               <button type="button" class="control" data-ports="3306,5432,6379" title="3306, 5432, 6379" aria-pressed="false">DB</button>
+              <button type="button" class="control" data-ports="80,443" title="80, 443" aria-pressed="false">Web</button>
             </div>
           </div>
           <input id="ports" name="ports" value="80,443" placeholder="80,443,3000-3010" required spellcheck="false" autocomplete="off" aria-describedby="port-help">
@@ -121,6 +121,7 @@
           </div>
           <div class="probe-empty" id="probe-empty">
             <p id="probe-message" role="status">Waiting for a probe.</p>
+            <div class="scan-track" aria-hidden="true"></div>
           </div>
           <p id="probe-error" class="message error" role="alert" hidden></p>
           <div id="results-scroll" class="results-scroll" tabindex="0" aria-label="TCP probe results" hidden>

@@ -114,7 +114,7 @@ func getPorts(w http.ResponseWriter, r *http.Request) {
 		getSocketDetails(w, r)
 		return
 	}
-	rows, err := inspect.Ports(r.Context(), inspect.Filter{})
+	rows, err := inspect.Ports(r.Context(), inspect.Filter{IncludeExecutable: true})
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return

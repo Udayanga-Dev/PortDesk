@@ -3,7 +3,8 @@ import { byId, node, setError } from "./dom.js";
 
 const sockets = byId("sockets");
 const search = byId("search");
-const scopes = [...document.querySelectorAll("[data-filter]")];
+const scopeGroup = byId("scopes");
+const scopes = [...scopeGroup.querySelectorAll("[data-filter]")];
 const protocols = [...document.querySelectorAll("[data-protocol]")];
 const live = byId("live");
 const inventoryError = byId("inventory-error");
@@ -12,6 +13,14 @@ const socketEmpty = byId("socket-empty");
 const sampled = byId("sampled");
 const feedback = byId("inventory-feedback");
 const refreshPeriod = 2000;
+const developerProcesses = new Set([
+  "node", "nodejs", "java", "javaw", "dotnet", "rust", "rustc", "rustup", "cargo", "bun", "deno",
+  "postgres", "postgresql", "mysql", "mysqld", "mariadb", "mariadbd", "redis",
+  "nginx", "vite", "next", "httpd", "apache", "apache2", "caddy", "iisexpress", "w3wp", "uvicorn", "gunicorn", "docker",
+]);
+const versionedRuntime = /^(?:(?:go|php|ruby)(?:\d+(?:\.\d+)*)?|python(?:\d+(?:\.\d+)*)?w?)$/;
+const windowsSystemPath = /^(?:[a-z]:)?\/(?:windows|winnt|systemroot|program files(?: \(x86\))?\/(?:windows defender|windows nt|common files\/microsoft shared)|programdata\/microsoft\/windows defender)(?:\/|$)/;
+const unixSystemPath = /^\/(?:bin|sbin|usr|lib\d*|libexec|etc|run|system|library\/apple)(?:\/|$)/;
 let allRows = [];
 let entries = new Map();
 let rowSequence = 0;
@@ -83,12 +92,25 @@ async function refresh() {
 function filteredRows() {
   const query = search.value.trim().toLowerCase();
   return allRows.filter((row) => {
-    if (scope !== "all" && row.exposed !== (scope === "exposed")) return false;
+    if (scope === "dev" && !isDeveloperSocket(row)) return false;
+    if ((scope === "local" && row.exposed) || (scope === "exposed" && !row.exposed)) return false;
     if (protocol && row.protocol !== protocol) return false;
     const exposure = row.exposed ? "exposed" : "local";
-    return [row.port, row.protocol, row.bind, row.process, row.pid, exposure]
+    return [row.port, row.protocol, row.bind, row.process, row.pid, exposure, row.executable_path]
       .some((value) => String(value ?? "").toLowerCase().includes(query));
   });
+}
+
+function isDeveloperSocket(row) {
+  const path = (row.executable_path ?? "").toLowerCase().replaceAll("\\", "/").replace(/^\/\/[?.]\//, "");
+  const basename = path.slice(path.lastIndexOf("/") + 1);
+  for (const process of [row.process, basename]) {
+    const name = (process ?? "").toLowerCase().replace(/\.exe$/, "").split(/[-_\s]/, 1)[0];
+    if (developerProcesses.has(name) || versionedRuntime.test(name) || name.startsWith("com.docker.")) return true;
+  }
+  if (!path || windowsSystemPath.test(path)) return false;
+  if (/^(?:[a-z]:\/|\/\/)/.test(path)) return true;
+  return path.startsWith("/usr/local/") || (path.startsWith("/") && !unixSystemPath.test(path));
 }
 
 function renderSockets() {
@@ -144,7 +166,7 @@ function syncRows(ordered) {
 function createSocketRow(row, key) {
   const element = node("tr", undefined, "socket-row");
   const drawerID = `socket-drawer-${++rowSequence}`;
-  const toggle = node("button", row.port, "row-toggle numeric");
+  const toggle = node("button", row.port, "row-toggle port-number");
   toggle.type = "button";
   toggle.setAttribute("aria-label", `Inspect ${row.protocol} port ${row.port}, PID ${row.pid || "unknown"}`);
   toggle.setAttribute("aria-expanded", "false");
@@ -247,7 +269,7 @@ function createDrawer(entry) {
   const drawer = { element, body, error: node("p", undefined, "detail-error") };
   for (const [key, label] of [
     ["local", "Local address"], ["remote", "Remote address"],
-    ["executable", "Executable path"], ["command", "Command line"],
+    ["executable", "Executable path"], ["command", "Command line arguments"],
   ]) {
     const group = node("div", undefined, key === "executable" || key === "command" ? "drawer-line" : "");
     const value = node("dd", "—", "mono");
@@ -259,22 +281,25 @@ function createDrawer(entry) {
   drawer.error.setAttribute("role", "status");
 
   const actions = node("div", undefined, "drawer-actions");
+  const copyPID = node("button", "Copy PID", "control");
+  copyPID.type = "button";
+  copyPID.disabled = row.pid <= 0;
+  bindCopy(copyPID, () => String(row.pid), "PID copied");
+  const copyPort = node("button", "Copy port", "control");
+  copyPort.type = "button";
+  bindCopy(copyPort, () => String(row.port), "Port copied");
   if (row.protocol === "TCP") {
     const target = `http://localhost:${row.port}`;
-    const link = node("a", `Open localhost:${row.port} ↗`, "control");
+    const link = node("a", `Open ${target} ↗`, "control");
     link.href = target;
-    link.title = target;
     link.target = "_blank";
     link.rel = "noopener noreferrer";
-    actions.append(link);
+    const copyURL = node("button", "Copy URL", "control");
+    copyURL.type = "button";
+    bindCopy(copyURL, () => target, "URL copied");
+    actions.append(link, copyURL);
   }
-  for (const [label, value] of [["PID", row.pid], ["port", row.port]]) {
-    const button = node("button", `Copy ${label}`, "control");
-    button.type = "button";
-    button.disabled = value <= 0;
-    button.addEventListener("click", () => copyText(String(value), `${label === "port" ? "Port" : label} copied`));
-    actions.append(button);
-  }
+  actions.append(copyPID, copyPort);
 
   content.append(fields, drawer.error, actions);
   body.append(content);
@@ -291,7 +316,7 @@ async function loadDetails(entry, drawer) {
   const local = row.bind.includes(":") ? `[${row.bind}]` : row.bind;
   drawer.local.textContent = `${local}:${row.port}`;
   drawer.remote.textContent = "—";
-  drawer.executable.textContent = "Loading…";
+  drawer.executable.textContent = row.executable_path || "Loading…";
   drawer.command.textContent = "Loading…";
   setError(drawer.error, "");
   try {
@@ -299,11 +324,11 @@ async function loadDetails(entry, drawer) {
     if (drawer.request !== request) return;
     drawer.local.textContent = details.local_address;
     drawer.remote.textContent = details.remote_address || (details.peer_unknown ? "Unavailable on this platform" : "No connected peer");
-    drawer.executable.textContent = details.executable_path || "Unavailable";
+    drawer.executable.textContent = details.executable_path || row.executable_path || "Unavailable";
     drawer.command.textContent = details.command_line || "Unavailable";
   } catch (error) {
     if (drawer.request !== request) return;
-    drawer.executable.textContent = "Unavailable";
+    drawer.executable.textContent = row.executable_path || "Unavailable";
     drawer.command.textContent = "Unavailable";
     setError(drawer.error, error.message);
   } finally {
@@ -352,13 +377,23 @@ function announce(message) {
   feedbackTimer = setTimeout(() => { feedback.textContent = ""; }, 3200);
 }
 
-async function copyText(text, label) {
-  try {
-    await navigator.clipboard.writeText(text);
-    announce(label);
-  } catch {
-    announce("Clipboard unavailable");
-  }
+function bindCopy(button, value, message) {
+  button.classList.add("copy-action");
+  const copied = node("span", "✓ Copied", "copied-label");
+  copied.setAttribute("aria-hidden", "true");
+  button.replaceChildren(node("span", button.textContent), copied);
+  let timer;
+  button.addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(value());
+      announce(message);
+      clearTimeout(timer);
+      button.dataset.copied = "";
+      timer = setTimeout(() => { delete button.dataset.copied; }, 1500);
+    } catch {
+      announce("Clipboard unavailable");
+    }
+  });
 }
 
 live.addEventListener("click", () => {
@@ -375,7 +410,7 @@ live.addEventListener("click", () => {
   }
 });
 
-copyJSON.addEventListener("click", () => copyText(JSON.stringify(filteredRows(), null, 2), "Filtered JSON copied"));
+bindCopy(copyJSON, () => JSON.stringify(filteredRows(), null, 2), "Filtered JSON copied");
 search.addEventListener("input", renderSockets);
 document.addEventListener("keydown", (event) => {
   if (event.defaultPrevented || event.isComposing || event.ctrlKey || event.metaKey || event.altKey) return;
@@ -383,20 +418,35 @@ document.addEventListener("keydown", (event) => {
   if (event.key === "/" && !editing) {
     event.preventDefault();
     search.focus();
-  } else if (event.key === "Escape" && (event.target === search || (!editing && search.value))) {
-    event.preventDefault();
-    search.value = "";
-    renderSockets();
+  } else if (event.key === "Escape" && (!editing || event.target === search)) {
+    if (expanded && (event.target !== search || !search.value)) {
+      event.preventDefault();
+      if (expanded.drawer.body.contains(document.activeElement)) expanded.toggle.focus({ preventScroll: true });
+      closeDrawer(expanded);
+    } else if (search.value) {
+      event.preventDefault();
+      search.value = "";
+      renderSockets();
+    }
   }
 });
+
+function positionScopeIndicator() {
+  const active = scopes.find((button) => button.dataset.filter === scope);
+  scopeGroup.style.setProperty("--active-left", `${active.offsetLeft}px`);
+  scopeGroup.style.setProperty("--active-width", `${active.offsetWidth}px`);
+}
 
 for (const button of scopes) {
   button.addEventListener("click", () => {
     scope = button.dataset.filter;
     for (const filter of scopes) filter.setAttribute("aria-pressed", String(filter === button));
+    positionScopeIndicator();
     renderSockets();
   });
 }
+positionScopeIndicator();
+new ResizeObserver(positionScopeIndicator).observe(scopeGroup);
 for (const button of protocols) {
   button.addEventListener("click", () => {
     protocol = protocol === button.dataset.protocol ? "" : button.dataset.protocol;

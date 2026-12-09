@@ -15,19 +15,21 @@ import (
 )
 
 type Port struct {
-	Number      uint16 `json:"port"`
-	Protocol    string `json:"protocol"`
-	Bind        string `json:"bind"`
-	Exposed     bool   `json:"exposed"`
-	PID         int32  `json:"pid"`
-	Process     string `json:"process"`
-	MemoryBytes uint64 `json:"memory_bytes"`
-	StartedAt   int64  `json:"started_at,omitempty"`
+	Number         uint16 `json:"port"`
+	Protocol       string `json:"protocol"`
+	Bind           string `json:"bind"`
+	Exposed        bool   `json:"exposed"`
+	PID            int32  `json:"pid"`
+	Process        string `json:"process"`
+	MemoryBytes    uint64 `json:"memory_bytes"`
+	StartedAt      int64  `json:"started_at,omitempty"`
+	ExecutablePath string `json:"executable_path,omitempty"`
 }
 
 type Filter struct {
-	Port uint16
-	Name string
+	Port              uint16
+	Name              string
+	IncludeExecutable bool
 }
 
 func Ports(ctx context.Context, filter Filter) ([]Port, error) {
@@ -51,7 +53,7 @@ func Ports(ctx context.Context, filter Filter) ([]Port, error) {
 		}
 		owner, cached := owners[port.PID]
 		if !cached {
-			owner = processDetails(ctx, port.PID)
+			owner = processDetails(ctx, port.PID, filter.IncludeExecutable)
 			if runtime.GOOS == "windows" && port.PID > 0 && owner.Process == "" {
 				if windowsNames == nil {
 					windowsNames = snapshotNames(ctx)
@@ -61,6 +63,7 @@ func Ports(ctx context.Context, filter Filter) ([]Port, error) {
 			owners[port.PID] = owner
 		}
 		port.Process, port.MemoryBytes, port.StartedAt = owner.Process, owner.MemoryBytes, owner.StartedAt
+		port.ExecutablePath = owner.ExecutablePath
 		if !strings.Contains(strings.ToLower(port.Process), name) {
 			continue
 		}
@@ -112,7 +115,7 @@ func socketPort(socket psnet.ConnectionStat) (Port, bool) {
 	}, true
 }
 
-func processDetails(ctx context.Context, pid int32) Port {
+func processDetails(ctx context.Context, pid int32, includeExecutable bool) Port {
 	if pid <= 0 {
 		return Port{}
 	}
@@ -122,9 +125,13 @@ func processDetails(ctx context.Context, pid int32) Port {
 	}
 	name, _ := p.NameWithContext(ctx)
 	started, _ := p.CreateTimeWithContext(ctx)
+	var path string
+	if includeExecutable {
+		path, _ = p.ExeWithContext(ctx)
+	}
 	var memory uint64
 	if usage, err := p.MemoryInfoWithContext(ctx); err == nil && usage != nil {
 		memory = usage.RSS
 	}
-	return Port{Process: name, MemoryBytes: memory, StartedAt: started}
+	return Port{Process: name, MemoryBytes: memory, StartedAt: started, ExecutablePath: path}
 }

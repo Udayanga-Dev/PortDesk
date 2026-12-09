@@ -79,6 +79,9 @@ func TestSocketDetailsForCurrentListener(t *testing.T) {
 	if selected.StartedAt <= 0 {
 		t.Fatal("inventory is missing process identity for the test listener")
 	}
+	if selected.ExecutablePath == "" {
+		t.Fatal("inventory is missing the executable path for the test listener")
+	}
 	if strings.Contains(inventory.Body.String(), "command_line") {
 		t.Fatal("the regular inventory exposed command-line telemetry")
 	}
@@ -100,7 +103,7 @@ func TestSocketDetailsForCurrentListener(t *testing.T) {
 		t.Fatal(err)
 	}
 	if details.LocalAddress != listener.Addr().String() || details.RemoteAddress != "" ||
-		details.ExecutablePath == "" || details.CommandLine == "" {
+		details.ExecutablePath != selected.ExecutablePath || details.CommandLine == "" {
 		t.Fatalf("incorrect detail for test listener: %+v", details)
 	}
 

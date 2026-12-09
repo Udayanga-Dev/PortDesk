@@ -102,7 +102,7 @@ resultMore.addEventListener("click", () => {
 });
 
 function renderResults() {
-  const max = resultRows.reduce((scale, result) => Math.max(scale, result.latency_ms), 0.01);
+  const max = resultRows.reduce((scale, result) => Math.max(scale, result.latency_ms), 0);
   const fragment = document.createDocumentFragment();
   for (const result of resultRows.slice(0, resultLimit)) {
     const open = result.status === "OPEN";
@@ -116,12 +116,13 @@ function renderResults() {
     const track = node("div", undefined, "latency-track");
     track.setAttribute("aria-hidden", "true");
     const bar = node("i");
-    bar.style.width = `${result.latency_ms / max * 100}%`;
+    bar.style.width = `${max ? result.latency_ms / max * 100 : 0}%`;
+    bar.hidden = result.latency_ms === 0;
     track.append(bar);
-    latency.append(track, node("span", `${result.latency_ms.toFixed(2)} ms`, "latency-value"));
+    latency.append(node("span", `${result.latency_ms} ms`, "latency-value"), track);
     const cell = node("td");
     cell.append(latency);
-    tr.append(node("td", result.port, "numeric numeric-column"), status, cell);
+    tr.append(node("td", result.port, "port-number numeric-column"), status, cell);
     fragment.append(tr);
   }
   resultsTable.replaceChildren(fragment);
