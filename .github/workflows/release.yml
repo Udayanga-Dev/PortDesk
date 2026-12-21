@@ -35,6 +35,7 @@ jobs:
     steps:
       - uses: actions/checkout@v6
         with:
+          fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-go@v6
         with:
@@ -74,13 +75,37 @@ jobs:
           cd dist
           sha256sum portdesk-* LICENSES.txt > SHA256SUMS.txt
           sha256sum --check SHA256SUMS.txt
+      - name: Generate release notes
+        shell: bash
+        run: |
+          TAG="$GITHUB_REF_NAME"
+          PREV_TAG=$(git describe --tags --abbrev=0 --match 'v*' "${TAG}^" 2>/dev/null || true)
+
+          notes=""
+          if [[ "$(git cat-file -t "$TAG")" == "tag" ]]; then
+            notes="$(git tag -l --format='%(contents)' "$TAG")"
+          fi
+
+          if [[ -z "${notes//[[:space:]]/}" ]]; then
+            if [[ -n "$PREV_TAG" ]]; then
+              notes="$(git log --no-merges --pretty=format:'- %s' "${PREV_TAG}..${TAG}")"
+            else
+              notes="$(git log --no-merges -n 15 --pretty=format:'- %s' "$TAG")"
+            fi
+          fi
+
+          printf '%s\n' "$notes" > release_notes.md
+          if [[ -n "$PREV_TAG" ]]; then
+            printf '\n**Full Changelog**: https://github.com/%s/compare/%s...%s\n' \
+              "$GITHUB_REPOSITORY" "$PREV_TAG" "$TAG" >> release_notes.md
+          fi
       - name: Publish GitHub release
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release create "$GITHUB_REF_NAME" dist/portdesk-* dist/SHA256SUMS.txt dist/LICENSES.txt \
-            --verify-tag --generate-notes --title "Port Desk $GITHUB_REF_NAME"
+            --verify-tag --notes-file release_notes.md --title "Port Desk $GITHUB_REF_NAME"
 
   notify-syscodex:
     needs: release
