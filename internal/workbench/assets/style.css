@@ -87,6 +87,8 @@
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 
+html { scrollbar-gutter: stable; }
+
 body {
   margin: 0;
   min-width: 280px;
@@ -101,10 +103,12 @@ button, input, a, [tabindex] { outline-offset: 3px; }
 :focus-visible { outline: 2px solid var(--accent-ink); }
 button { cursor: pointer; }
 button:disabled { cursor: default; opacity: .65; }
-button, .control {
-  transition: translate var(--motion) var(--ease), background-color var(--motion) ease, border-color var(--motion) ease;
+@media (prefers-reduced-motion: no-preference) {
+  button, .control {
+    transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease;
+  }
+  button:active:not(:disabled), .control:active { translate: 0 1px; }
 }
-button:active:not(:disabled), .control:active { translate: 0 1px; }
 .mono, .numeric { font-family: var(--mono); font-variant-numeric: tabular-nums; }
 .numeric-column { text-align: right; }
 .port-number { font: 700 var(--port)/1.2 var(--mono); font-variant-numeric: tabular-nums; }
@@ -131,12 +135,14 @@ button:active:not(:disabled), .control:active { translate: 0 1px; }
 }
 
 .brand {
+  flex-shrink: 0;
   gap: 10px;
   white-space: nowrap;
 }
 
 .brand-mark {
   display: inline-flex;
+  flex-shrink: 0;
   align-items: center;
   min-height: 30px;
   border-radius: var(--radius);
@@ -154,9 +160,9 @@ button:active:not(:disabled), .control:active { translate: 0 1px; }
 }
 
 .brand-mark span + span { border-inline-start: 1px solid var(--line); }
-.brand-byline { color: var(--muted); font-size: var(--small); }
-.topbar-controls { gap: 16px; }
-.address { font-size: var(--small); color: var(--muted); }
+.brand-byline { color: var(--muted); font-size: var(--small); white-space: nowrap; }
+.topbar-controls { flex-shrink: 0; gap: 16px; }
+.address { font-size: var(--small); color: var(--muted); min-width: 15ch; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
 
 .theme, .control, .filters button, .probe-controls button {
   border: 1px solid var(--line);
@@ -185,6 +191,28 @@ button:active:not(:disabled), .control:active { translate: 0 1px; }
   min-height: 34px;
   padding: 0 10px;
   white-space: nowrap;
+}
+
+.theme-toggle-btn { white-space: nowrap; }
+.theme-toggle-stack {
+  display: inline-grid;
+  align-items: center;
+  justify-items: center;
+}
+.theme-toggle-label,
+.theme-toggle-sizer {
+  grid-area: 1 / 1;
+  white-space: nowrap;
+}
+.theme-toggle-label {
+  justify-self: stretch;
+  text-align: center;
+}
+.theme-toggle-sizer {
+  visibility: hidden;
+  height: 0;
+  overflow: hidden;
+  pointer-events: none;
 }
 
 .theme:hover, .control:hover:not(:disabled, [aria-pressed="true"]), .probe-controls button:not(.run):hover { background: var(--recess); }

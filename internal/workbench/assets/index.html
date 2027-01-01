@@ -17,9 +17,13 @@
       </div>
       <div class="topbar-controls">
         <span class="address mono" id="address"></span>
-        <button class="theme" id="theme" type="button" aria-pressed="false">
+        <button class="theme theme-toggle-btn" id="theme" type="button" aria-pressed="false" title="Switch to Carbon dark theme" aria-label="Switch to Carbon dark theme">
           <span class="theme-icon" aria-hidden="true"></span>
-          <span id="theme-label">Carbon dark</span>
+          <span class="theme-toggle-stack">
+            <span id="theme-label" class="theme-toggle-label">Carbon dark</span>
+            <span class="theme-toggle-sizer" aria-hidden="true">Carbon dark</span>
+            <span class="theme-toggle-sizer" aria-hidden="true">Aluminum light</span>
+          </span>
         </button>
       </div>
     </div>

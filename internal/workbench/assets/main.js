@@ -23,9 +23,20 @@ byId("theme").addEventListener("click", () => {
 });
 
 function renderTheme() {
+  const isCarbon = theme === "carbon";
+  const label = isCarbon ? "Aluminum light" : "Carbon dark";
+  const hint = isCarbon ? "Switch to Aluminum light theme" : "Switch to Carbon dark theme";
   document.documentElement.dataset.theme = theme;
-  byId("theme").setAttribute("aria-pressed", String(theme === "carbon"));
-  byId("theme-label").textContent = theme === "carbon" ? "Aluminum light" : "Carbon dark";
+  const themeBtn = byId("theme");
+  const themeLabel = byId("theme-label");
+  if (themeLabel) {
+    themeLabel.textContent = label;
+  } else {
+    themeBtn.textContent = label;
+  }
+  themeBtn.setAttribute("aria-pressed", String(isCarbon));
+  themeBtn.setAttribute("title", hint);
+  themeBtn.setAttribute("aria-label", hint);
 }
 
 const probeForm = byId("probe-form");
